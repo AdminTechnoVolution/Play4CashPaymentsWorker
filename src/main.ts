@@ -45,7 +45,7 @@ async function main(): Promise<void> {
     server.once('error', reject);
     server.listen(port, '0.0.0.0', resolve);
   });
-  console.log(`P4C payments worker started; health endpoint listening on port ${port}; sandbox only`);
+  console.log(`P4C payments worker started; health endpoint listening on port ${port}; NOWPayments ${process.env.NOWPAYMENTS_LIVE === 'true' ? 'LIVE' : 'sandbox'}`);
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;

@@ -1,4 +1,5 @@
 import { DEFAULT_USDT_NETWORKS } from './shared/modules/payments/payments-policy.service';
+import { nowPaymentsMode } from './shared/modules/payments/nowpayments-mode';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export class ConfigurationError extends Error {}
@@ -7,8 +8,9 @@ export class ConfigurationError extends Error {}
 export function validateEnvironment(env: NodeJS.ProcessEnv): void {
   if (env.FINANCE_V2_ENABLED !== 'true') throw new ConfigurationError('FINANCE_V2_ENABLED debe ser true');
   if (!env.MONGO_URI) throw new ConfigurationError('Falta MONGO_URI: copiar conexión MongoDB de la API');
-  if (env.NOWPAYMENTS_BASE_URL !== 'https://api-sandbox.nowpayments.io/v1') {
-    throw new ConfigurationError('Esta versión solo permite NOWPayments sandbox');
+  const mode = nowPaymentsMode(key => env[key]);
+  if (!mode) {
+    throw new ConfigurationError('NOWPAYMENTS_BASE_URL debe ser la URL sandbox, o la URL live junto con NOWPAYMENTS_LIVE=true');
   }
   for (const flag of ['PAYMENTS_DEPOSITS_ENABLED', 'PAYMENTS_WITHDRAWALS_ENABLED']) {
     if (!['true', 'false'].includes(env[flag] ?? '')) throw new ConfigurationError(`${flag} debe ser true o false`);
@@ -16,7 +18,7 @@ export function validateEnvironment(env: NodeJS.ProcessEnv): void {
   const enabled = env.PAYMENTS_DEPOSITS_ENABLED === 'true' || env.PAYMENTS_WITHDRAWALS_ENABLED === 'true';
   if (enabled) {
     for (const key of ['NOWPAYMENTS_API_KEY', 'NOWPAYMENTS_IPN_URL']) {
-      if (!env[key]) throw new ConfigurationError(`Falta ${key} para habilitar pagos sandbox`);
+      if (!env[key]) throw new ConfigurationError(`Falta ${key} para habilitar pagos ${mode}`);
     }
     let url: URL;
     try { url = new URL(env.NOWPAYMENTS_IPN_URL!); } catch { throw new ConfigurationError('NOWPAYMENTS_IPN_URL debe ser una URL HTTPS'); }
@@ -29,10 +31,10 @@ export function validateEnvironment(env: NodeJS.ProcessEnv): void {
   }
   if (env.PAYMENTS_WITHDRAWALS_ENABLED === 'true') {
     for (const key of ['NOWPAYMENTS_PAYOUT_EMAIL', 'NOWPAYMENTS_PAYOUT_PASSWORD', 'NOWPAYMENTS_PAYOUT_TOTP_SECRET']) {
-      if (!env[key]) throw new ConfigurationError(`Falta ${key} para habilitar retiros sandbox`);
+      if (!env[key]) throw new ConfigurationError(`Falta ${key} para habilitar retiros ${mode}`);
     }
   }
-  if (!['success', 'common', 'failed', 'partially_paid'].includes(env.NOWPAYMENTS_SANDBOX_CASE || 'success')) {
+  if (mode === 'sandbox' && !['success', 'common', 'failed', 'partially_paid'].includes(env.NOWPAYMENTS_SANDBOX_CASE || 'success')) {
     throw new ConfigurationError('NOWPAYMENTS_SANDBOX_CASE debe ser success, common, failed o partially_paid');
   }
   // Internal implementation flag, deliberately not another setting for the operator.

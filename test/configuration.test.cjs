@@ -7,8 +7,17 @@ const base = () => ({ FINANCE_V2_ENABLED: 'true', MONGO_URI: 'mongodb://localhos
 test('disabled sandbox starts without payout secrets; worker flag is internal', () => {
   const env = base(); validateEnvironment(env); assert.equal(env.PAYMENTS_WORKER, 'true');
 });
-test('production provider is blocked even if deployment NODE_ENV is production', () => {
-  assert.throws(() => validateEnvironment({ ...base(), NODE_ENV: 'production', NOWPAYMENTS_BASE_URL: 'https://api.nowpayments.io/v1' }), /sandbox/);
+test('live provider needs NOWPAYMENTS_LIVE=true, and the flag needs the live URL', () => {
+  assert.throws(() => validateEnvironment({ ...base(), NODE_ENV: 'production', NOWPAYMENTS_BASE_URL: 'https://api.nowpayments.io/v1' }), /NOWPAYMENTS_LIVE/);
+  assert.throws(() => validateEnvironment({ ...base(), NOWPAYMENTS_LIVE: 'true' }), /NOWPAYMENTS_LIVE/);
+  assert.throws(() => validateEnvironment({ ...base(), NOWPAYMENTS_BASE_URL: 'https://evil.example/v1', NOWPAYMENTS_LIVE: 'true' }), /NOWPAYMENTS_LIVE/);
+  validateEnvironment({ ...base(), NOWPAYMENTS_BASE_URL: 'https://api.nowpayments.io/v1', NOWPAYMENTS_LIVE: 'true' });
+});
+test('live mode ignores the sandbox scenario and still requires payout credentials', () => {
+  const env = { ...base(), NOWPAYMENTS_BASE_URL: 'https://api.nowpayments.io/v1', NOWPAYMENTS_LIVE: 'true',
+    NOWPAYMENTS_SANDBOX_CASE: 'invalid', PAYMENTS_WITHDRAWALS_ENABLED: 'true', NOWPAYMENTS_API_KEY: 'k',
+    NOWPAYMENTS_IPN_URL: 'https://gateway.example/api/payments/ipn/nowpayments' };
+  assert.throws(() => validateEnvironment(env), /PAYOUT_EMAIL.*live/);
 });
 test('new payouts cannot start without authorization credentials', () => {
   const env = { ...base(), PAYMENTS_WITHDRAWALS_ENABLED: 'true', NOWPAYMENTS_API_KEY: 'test',

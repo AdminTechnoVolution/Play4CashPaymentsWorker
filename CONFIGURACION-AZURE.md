@@ -93,7 +93,7 @@ Sandbox es un entorno de pruebas sin dinero real. No mezcles sus claves con las 
 3. Copia esa clave en `NOWPAYMENTS_API_KEY` de **API y worker**.
 4. En **Instant payment notifications / IPN**, genera el **IPN Secret Key**, que es otra clave diferente. Guarda el valor cuando se muestre.
 5. Copia ese secreto en `NOWPAYMENTS_IPN_SECRET` de **la API solamente**. El worker no recibe las notificaciones públicas.
-6. En ambos proyectos conserva `NOWPAYMENTS_BASE_URL=https://api-sandbox.nowpayments.io/v1`. No cambiar por la URL de producción: esta versión la rechaza.
+6. En ambos proyectos conserva `NOWPAYMENTS_BASE_URL=https://api-sandbox.nowpayments.io/v1` y no definas `NOWPAYMENTS_LIVE`. Para dinero real ver la sección 12.
 
 Referencia de [API keys y notificaciones](https://nowpayments.io/blog/how-to-add-crypto-payments-faster-with-the-nowpayments-node-js-sdk).
 
@@ -200,3 +200,19 @@ Fuentes Azure: [Node.js y comando de inicio](https://learn.microsoft.com/en-us/a
 7. Para retirar ese saldo ficticio, configura credenciales/2FA de payouts, comprueba que la cuenta sandbox tenga capacidad/liquidez de payout y activa `PAYMENTS_WITHDRAWALS_ENABLED=true` en ambos. En **Retirar USDT**, introduce una dirección válida para la red, consulta comisión, confirma y usa el código recibido por correo. No pegar una semilla ni código 2FA de NOWPayments en el formulario del jugador.
 
 No se han probado estas llamadas con tus credenciales: la aceptación de redes, payouts y liquidez depende de lo que permita tu cuenta sandbox. Si un endpoint no está disponible en ese entorno, debe verificarse con NOWPayments; no se sustituirá por un pago ficticio presentado como respuesta real del proveedor.
+
+## 12. Pasar a dinero real (NOWPayments live)
+
+El modo live exige **dos** ajustes que coincidan, en **API y worker** a la vez. Si solo está uno, o la URL es otra, la API rechaza pagos y el worker no arranca.
+
+1. Crear la cuenta de NOWPayments de producción (no la de sandbox), con la wallet de liquidación USDT TRC20 configurada.
+2. Generar en esa cuenta la API key, el IPN secret y las credenciales de payouts (correo, contraseña y semilla 2FA). Las claves de sandbox no sirven en live.
+3. En **API y worker**:
+   - `NOWPAYMENTS_BASE_URL=https://api.nowpayments.io/v1`
+   - `NOWPAYMENTS_LIVE=true`
+   - `NOWPAYMENTS_API_KEY` = la clave live.
+4. En la API: `NOWPAYMENTS_IPN_SECRET` = el secreto live. En el worker: credenciales de payouts live y `NOWPAYMENTS_IPN_URL` público.
+5. `NOWPAYMENTS_SANDBOX_CASE` se ignora en live; puede borrarse.
+6. Reiniciar ambos. El log del worker debe decir `NOWPayments LIVE`, y la PWA deja de mostrar el aviso de pagos de prueba.
+7. Probar primero con `PAYMENTS_WITHDRAWALS_ENABLED=false`: un depósito real pequeño. Comprobar el abono en el ledger. Después activar retiros y hacer un retiro pequeño a una wallet propia.
+8. Los saldos creados en sandbox son ficticios. Antes de abrir al público, decidir qué hacer con ellos (poner a cero o usar una base de datos nueva).
