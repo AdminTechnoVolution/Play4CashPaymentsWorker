@@ -7,7 +7,7 @@ import Decimal from 'decimal.js';
 import { NowPaymentsClient, NowPaymentsRejectedError } from './nowpayments.client';
 import { LedgerService } from './ledger.service';
 import { PaymentsService } from './payments.service';
-import { positiveMoney } from './money';
+import { positiveMoney, providerFee } from './money';
 import { refundCancelledParticipant } from './tournament-finance';
 import { assertWithdrawalAuthorization, withdrawalAuthorization } from './withdrawal-authorization';
 import { fingerprint } from './canonical';
@@ -240,7 +240,7 @@ export class PaymentsWorker {
     const token = await this.provider.authenticate();
     const callback = this.payments.callback();
     const fee = await this.provider.payoutFee(order.currency, order.net);
-    if (!new Decimal(String(fee.fee)).eq(order.fee)) {
+    if (!new Decimal(providerFee(fee?.fee)).eq(order.fee)) {
       await this.db.collection('finance_orders').updateOne({ _id: order._id, status: 'reserved' },
         { $set: { status: 'review', reviewReason: 'fee_changed' } });
       return;
@@ -350,10 +350,13 @@ export class PaymentsWorker {
     catch { providerBalances = { unavailable: true }; }
     const providerAccount = await this.db.collection('finance_accounts').findOne({ account: 'external:nowpayments' });
     const expectedProvider = new Decimal(providerAccount?.balance?.toString() ?? '0').negated();
-    const currencies = Object.values(JSON.parse('{}')) as string[];
+    // The ledger holds one USDT balance; the provider may hold it on any USDT network.
+    const currencies = Object.values(DEFAULT_USDT_NETWORKS);
     let providerAmount = new Decimal(0);
     let providerUsable = false;
-    if (providerBalances && typeof providerBalances === 'object' && !(providerBalances as any).unavailable) {
+    if (providerBalances && typeof providerBalances === 'object' && !Array.isArray(providerBalances) && !(providerBalances as any).unavailable) {
+      // A currency NOWPayments does not list holds nothing, so a valid reply without USDT is a zero balance.
+      providerUsable = true;
       for (const currency of currencies) {
         const balance = (providerBalances as any)[currency];
         if (balance?.amount !== undefined) { providerAmount = providerAmount.plus(String(balance.amount)); providerUsable = true; }
