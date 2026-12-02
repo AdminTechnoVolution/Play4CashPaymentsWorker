@@ -204,8 +204,18 @@ export class PaymentsWorker {
       return;
     }
     if (request.type === 'absence') return this.proveWithdrawalAbsence(request, order);
-    const result = order.kind === 'deposit' ? await this.provider.deposit(request.providerId)
-      : await this.provider.payout(request.providerId, await this.provider.authenticate());
+    let result: any;
+    try {
+      result = order.kind === 'deposit' ? await this.provider.deposit(request.providerId)
+        : await this.provider.payout(request.providerId, await this.provider.authenticate());
+    } catch (error) {
+      // An explicit 404 means the typed identifier is not one of this account's operations: close the request
+      // instead of retrying it forever. The order itself is untouched.
+      if (!(error instanceof NowPaymentsRejectedError) || error.providerStatus !== 404) throw error;
+      await this.db.collection('finance_resolution_requests').updateOne({ _id: request._id, status: 'pending' },
+        { $set: { status: 'rejected', reasonCode: 'PROVIDER_ID_NOT_FOUND', completedAt: new Date() } });
+      return;
+    }
     // Address and amount alone are insufficient: a different payout could have the same values.
     const identityMatches = order.kind === 'deposit'
       ? String(result.payment_id) === request.providerId && result.order_id === String(order._id) && result.pay_currency === order.currency
