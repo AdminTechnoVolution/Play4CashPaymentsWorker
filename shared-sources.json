@@ -7,7 +7,7 @@
   "modules/payments/game-finance.ts": "1e3da4123745d8ac46f27509f5125fc08dbe3cdf03b7797885aaaf6ce29fb87b",
   "modules/payments/ledger.service.ts": "23aab9b4fa7f2cb753a449f91d8d21264593a0fb11e46fc2da0c9e6129b886eb",
   "modules/payments/money.ts": "d02be3beb0dc3f6d99e6966b368203af1ba85bb3af9a6462afe5371d69d26eeb",
-  "modules/payments/nowpayments.client.ts": "4fda579a55e8fac0ff4550bd73f4972c20924a7a8288596c76beffc569a12820",
+  "modules/payments/nowpayments.client.ts": "8e81189332b2a5c852dda1572225a7945504ba783cf46c60fd52614c2d375c68",
   "modules/payments/payments-policy.service.ts": "9efedf76632fca7a51445e27fe93d8c5b21c72a9d7009fa5e72389241877915a",
   "modules/payments/payments.service.ts": "e62d76752c02dda9b64f97976c916edd9c5d93d45313ad5435a03404a0a42b85",
   "modules/payments/payments.worker.ts": "dd8c0ef4568887f457237574bdb6088d1a59b009f0a1df395348a58f181d50c5",
