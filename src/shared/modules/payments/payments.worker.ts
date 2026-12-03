@@ -238,7 +238,9 @@ export class PaymentsWorker {
     const identityMatches = order.kind === 'deposit'
       ? String(result.payment_id) === request.providerId && result.order_id === String(order._id) && result.pay_currency === order.currency
       : String(result.id) === request.providerId && result.unique_external_id === String(order._id)
-        && result.currency === order.currency && result.address === order.address && new Decimal(String(result.amount)).eq(order.net);
+        && String(result.currency ?? '').toLowerCase() === String(order.currency ?? '').toLowerCase()
+        && String(result.address ?? '').toLowerCase() === String(order.address ?? '').toLowerCase()
+        && new Decimal(String(result.amount)).eq(order.net);
     if (!identityMatches) {
       await this.db.collection('finance_resolution_requests').updateOne({ _id: request._id, status: 'pending' },
         { $set: { status: 'rejected', reasonCode: 'PROVIDER_IDENTITY_NOT_PROVEN', completedAt: new Date() } });
@@ -385,8 +387,17 @@ export class PaymentsWorker {
     await assertWithdrawalAuthorization(this.db, order);
     const token = await this.provider.authenticate();
     const result = await this.provider.payout(order.providerId, token);
-    if (String(result.id) !== order.providerId || result.currency !== order.currency || result.address !== order.address
-      || !new Decimal(String(result.amount)).eq(order.net)) throw new Error('PAYOUT_MISMATCH');
+    // Currency and on-chain address are case-insensitive identifiers: an EVM address differs only by its EIP-55
+    // checksum case, and NOWPayments echoes both back in a different case than we submitted. Comparing them exactly
+    // would make a correctly-sent, already-finished payout fail reconciliation forever (status stuck, ledger never
+    // settled). Identity is still pinned by the payout id and the exact net amount.
+    const sameId = String(result.id) === order.providerId;
+    const sameCurrency = String(result.currency ?? '').toLowerCase() === String(order.currency ?? '').toLowerCase();
+    const sameAddress = String(result.address ?? '').toLowerCase() === String(order.address ?? '').toLowerCase();
+    const sameAmount = new Decimal(String(result.amount)).eq(order.net);
+    if (!sameId || !sameCurrency || !sameAddress || !sameAmount) {
+      throw new Error(`PAYOUT_MISMATCH id=${sameId} currency=${sameCurrency} address=${sameAddress} amount=${sameAmount}`);
+    }
     const status = String(result.status ?? result.payout_status).toLowerCase();
     if (order.status === 'verification_pending' && ['new', 'creating', 'waiting'].includes(status)) {
       const seed = this.config.get<string>('NOWPAYMENTS_PAYOUT_TOTP_SECRET');
